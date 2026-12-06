@@ -1,107 +1,35 @@
 package eu.pb4.styledchat.other;
 
-import me.lucko.fabric.api.permissions.v0.Options;
-import me.lucko.fabric.api.permissions.v0.Permissions;
+import net.fabricmc.fabric.api.permission.v1.PermissionContextOwner;
 import net.fabricmc.fabric.api.permission.v1.PermissionNode;
-import net.fabricmc.fabric.api.util.TriState;
-import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.permissions.Permission;
 import net.minecraft.server.permissions.PermissionLevel;
-import net.minecraft.world.entity.player.Player;
 import org.jspecify.annotations.Nullable;
 
 import java.util.function.Predicate;
-/**
- * Temporary wrapper for permission checks, targets yet to be merged fabric-permission-api-v1, making the mod support it before it's finalized.
- * Also contains a fallback when it's not present or it changes and fails to adapt.
- */
+
+
 public class FabricPermissionBridge {
-    public static final boolean IS_LOADED = FabricLoader.getInstance().isModLoaded("fabric-permission-api-v1");
-    public static final boolean IS_LOADED_LEGACY = FabricLoader.getInstance().isModLoaded("fabric-permissions-api-v0");
-
-    public static boolean checkPermission(Player player, Identifier permission, PermissionLevel level) {
-        if (IS_LOADED) {
-            var res = player.checkPermission(permission);
-            if (res != TriState.DEFAULT) {
-                return res.get();
-            }
-        }
-
-        if (IS_LOADED_LEGACY) {
-            return Permissions.check(player, permission.toShortLanguageKey().replace('/', '.'), level);
-        }
-
-        return player.permissions().hasPermission(new Permission.HasCommandLevel(level));
+    public static boolean checkPermission(PermissionContextOwner player, Identifier permission, PermissionLevel level) {
+        return player.checkPermission(permission, level);
     }
 
-    public static boolean checkPermission(CommandSourceStack player, Identifier permission, PermissionLevel level) {
-        if (IS_LOADED) {
-            var res = player.checkPermission(permission);
-            if (res != TriState.DEFAULT) {
-                return res.get();
-            }
-        }
-
-        if (IS_LOADED_LEGACY) {
-            return Permissions.check(player, permission.toShortLanguageKey().replace('/', '.'), level);
-        }
-
-        return player.permissions().hasPermission(new Permission.HasCommandLevel(level));
-    }
-
-    public static boolean checkPermission(Player player, Identifier permission, boolean defaultValue) {
-        if (IS_LOADED) {
-            var res = player.checkPermission(permission);
-            if (res != TriState.DEFAULT) {
-                return res.get();
-            }
-        }
-
-        if (IS_LOADED_LEGACY) {
-            return Permissions.check(player, permission.toShortLanguageKey().replace('/', '.'), defaultValue);
-        }
-
-        return defaultValue;
-    }
-
-    public static boolean checkPermission(CommandSourceStack player, Identifier permission, boolean defaultValue) {
-        if (IS_LOADED) {
-            var res = player.checkPermission(permission);
-            if (res != TriState.DEFAULT) {
-                return res.get();
-            }
-        }
-
-        if (IS_LOADED_LEGACY) {
-            return Permissions.check(player, permission.toShortLanguageKey().replace('/', '.'), defaultValue);
-        }
-
-        return defaultValue;
+    public static boolean checkPermission(PermissionContextOwner player, Identifier permission, boolean defaultValue) {
+        return player.checkPermission(permission, defaultValue);
     }
 
     public static Predicate<CommandSourceStack> require(Identifier permission, PermissionLevel level) {
-        return ctx -> checkPermission(ctx, permission, level);
+        return PermissionPredicates.require(permission, level);
     }
 
     public static Predicate<CommandSourceStack> require(Identifier permission, boolean def) {
-        return ctx -> checkPermission(ctx, permission, def);
+        return PermissionPredicates.require(permission, def);
     }
 
     @Nullable
-    public static String checkPermissionString(CommandSourceStack player, Identifier permission) {
-        if (IS_LOADED) {
-            var res = player.checkPermission(PermissionNode.ofString(permission));
-            if (res != null) {
-                return res;
-            }
-        }
-
-        if (IS_LOADED_LEGACY) {
-            return Options.get(player, permission.toShortLanguageKey().replace('/', '.')).orElse(null);
-        }
-
-        return null;
+    public static String checkPermissionString(PermissionContextOwner player, Identifier permission) {
+        return player.checkPermission(PermissionNode.ofString(permission));
     }
 }

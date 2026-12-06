@@ -2,7 +2,6 @@ package eu.pb4.styledchat.command;
 
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -20,6 +19,8 @@ import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -47,7 +48,7 @@ public class Commands {
                         .then(literal("set")
                                 .requires(FabricPermissionBridge.require(id("set"), PermissionLevel.MODERATORS))
                                 .then(fillWithProperties(argument("players", EntityArgument.players()),
-                                        (x, p) -> x.then(argument("value", StringArgumentType.greedyString())
+                                        (x, p) -> x.then(argument("value", StringArgument.greedyString())
                                                 .executes((ctx) -> Commands.setProperty(ctx, p.apply(ctx)))
                                         ))
                                 )
@@ -73,7 +74,7 @@ public class Commands {
                         .requires(FabricPermissionBridge.require(id("tellform"), PermissionLevel.GAMEMASTERS))
 
                         .then(argument("targets", EntityArgument.players())
-                                .then(argument("message", StringArgumentType.greedyString())
+                                .then(argument("message", StringArgument.greedyString())
                                         .executes((context) -> {
                                                     int i = 0;
                                                     Component parsed;
@@ -81,7 +82,7 @@ public class Commands {
 
                                                     parsed = Placeholders.SERVER_PLACEHOLDER_PARSER.parseComponent(
                                                             TextNode.asSingle(
-                                                                    StyledChatUtils.createParser(context.getSource()).parseNodes(TextNode.of(StringArgumentType.getString(context, "message")))
+                                                                    StyledChatUtils.createParser(context.getSource()).parseNodes(TextNode.of(StringArgument.getString(context, "message")))
                                                             ),
                                                             ServerPlaceholderContext.of(context.getSource()).asParserContext()
                                                     );
@@ -122,7 +123,7 @@ public class Commands {
 
     private static int setProperty(CommandContext<CommandSourceStack> context, ChatStyleData.PropertyGetSet propertySet) throws CommandSyntaxException {
         var players = EntityArgument.getPlayers(context, "players");
-        var val = StringArgumentType.getString(context, "value");
+        var val = StringArgument.getString(context, "value");
         for (var player : players) {
             propertySet.set(StyledChatUtils.getOrCreatePersonalData(player), val);
             StyledChatUtils.updateStyle(player);
@@ -154,15 +155,15 @@ public class Commands {
 
         {
             var x = argument("id", IdentifierArgument.id())
-                    .suggests((context, builder) -> {
-                        for (var id : context.getSource().getServer().registryAccess().lookupOrThrow(Registries.CHAT_TYPE).keySet()) {
+                    .suggests(SuggestionProviders.serverOnly((server, _, builder) -> {
+                        for (var id : server.registryAccess().lookupOrThrow(Registries.CHAT_TYPE).keySet()) {
                             if (!id.getNamespace().equals("minecraft") && !id.equals(StyledChatMod.MESSAGE_TYPE_ID.identifier())) {
                                 builder.suggest(id.toString());
                             }
                         }
 
                         return builder.buildFuture();
-                    });
+                    }));
 
             command.accept(x, (ctx) -> ChatStyleData.PropertyGetSet.ofCustom(IdentifierArgument.getId(ctx, "id").toString()));
             base = base.then(literal("custom").then(x));
@@ -173,7 +174,7 @@ public class Commands {
 
     private static int reloadConfig(CommandContext<CommandSourceStack> context) {
         var old = ConfigManager.getConfig().allPossibleAutoCompletionKeys;
-        if (ConfigManager.loadConfig(context.getSource().registryAccess())) {
+        if (ConfigManager.loadConfig(context.getSource().holderLookups())) {
             context.getSource().sendSuccess(() -> Component.literal("Reloaded config!"), false);
 
             for (var player : context.getSource().getServer().getPlayerList().getPlayers()) {

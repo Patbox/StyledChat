@@ -10,13 +10,13 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(net.minecraft.commands.Commands.class)
 public class CommandsMixin {
-    @Shadow @Final private CommandDispatcher<CommandSourceStack> dispatcher;
 
-    @Inject(method = "<init>", at = @At(value = "INVOKE", target = "Lcom/mojang/brigadier/CommandDispatcher;setConsumer(Lcom/mojang/brigadier/ResultConsumer;)V"))
-    private void styledChat_registerCommand(net.minecraft.commands.Commands.CommandSelection environment, CommandBuildContext commandRegistryAccess, CallbackInfo ci) {
-        Commands.register(this.dispatcher, commandRegistryAccess, environment);
+    @Inject(method = "registerVanillaCommands", at = @At("TAIL"))
+    private static void styledChat_registerCommand(CommandDispatcher<CommandSourceStack> dispatcher, net.minecraft.commands.Commands.CommandSelection commandSelection, CommandBuildContext context, CallbackInfo ci) {
+        Commands.register(dispatcher, context, commandSelection);
     }
 }

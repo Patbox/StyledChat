@@ -4,6 +4,7 @@ import eu.pb4.placeholders.api.PlaceholderContext;
 import eu.pb4.placeholders.api.ServerPlaceholderContext;
 import eu.pb4.placeholders.api.node.TextNode;
 import eu.pb4.styledchat.config.ConfigManager;
+import net.minecraft.resources.ResourceKey;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
@@ -194,24 +195,19 @@ public final class StyledChatStyles {
             return out;
         }
 
-        var type = source.registryAccess().lookupOrThrow(Registries.CHAT_TYPE).getValue(identifier);
+        var type = source.holderGetters().get(ResourceKey.create(Registries.CHAT_TYPE, identifier)).orElse(null);
 
         if (type == null) {
             return Component.empty();
         }
 
-        var optional = source.registryAccess().lookupOrThrow(Registries.CHAT_TYPE).getResourceKey(type);
-
-        if (optional.isEmpty()) {
-            return Component.empty();
-        }
-        var params = ChatType.bind(optional.get(), source.registryAccess(), displayName);
+        var params = ChatType.bind(type.key(), source.holderLookups(), displayName);
 
         if (receiver != null) {
             params = params.withTargetName(receiver);
         }
 
 
-        return type.chat().decorate(message, params);
+        return type.value().chat().decorate(message, params);
     }
 }
